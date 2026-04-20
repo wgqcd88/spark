@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit
 import org.apache.spark.deploy.k8s.Constants._
 import org.apache.spark.internal.Logging
 import org.apache.spark.internal.config.{ConfigBuilder, PYSPARK_DRIVER_PYTHON, PYSPARK_PYTHON}
+import org.apache.spark.network.util.ByteUnit
 
 private[spark] object Config extends Logging {
 
@@ -310,6 +311,17 @@ private[spark] object Config extends Logging {
       .doc("Specify the hard cpu limit for each executor pod")
       .version("2.3.0")
       .stringConf
+      .createOptional
+
+  val EXECUTOR_MEMORY_LIMIT =
+    ConfigBuilder("spark.executor.memory.limit")
+      .doc("Specify the hard memory limit for each executor pod in Kubernetes. " +
+        "When set, this value is used as the container memory limit (in MiB unless " +
+        "otherwise specified), which may differ from the memory request. " +
+        "If not set, the memory limit equals the memory request " +
+        "(executor memory + memory overhead).")
+      .version("3.5.0")
+      .bytesConf(ByteUnit.MiB)
       .createOptional
 
   val KUBERNETES_EXECUTOR_SCHEDULER_NAME =
