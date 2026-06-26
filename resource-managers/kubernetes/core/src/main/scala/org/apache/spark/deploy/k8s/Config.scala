@@ -299,6 +299,17 @@ private[spark] object Config extends Logging {
       .stringConf
       .createOptional
 
+  val DRIVER_MEMORY_LIMIT =
+    ConfigBuilder("spark.driver.memory.limit")
+      .doc("Specify the hard memory limit for the driver pod in Kubernetes. " +
+        "When set, this value is used as the container memory limit (in MiB unless " +
+        "otherwise specified), which may differ from the memory request. " +
+        "If not set, the memory limit equals the memory request " +
+        "(driver memory + memory overhead).")
+      .version("3.5.0")
+      .bytesConf(ByteUnit.MiB)
+      .createOptional
+
   val KUBERNETES_DRIVER_SUBMIT_CHECK =
     ConfigBuilder("spark.kubernetes.submitInDriver")
     .internal()

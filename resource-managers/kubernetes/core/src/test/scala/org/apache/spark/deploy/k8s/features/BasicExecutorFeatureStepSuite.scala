@@ -177,6 +177,19 @@ class BasicExecutorFeatureStepSuite extends SparkFunSuite with BeforeAndAfter {
     checkOwnerReferences(executor.pod, DRIVER_POD_UID)
   }
 
+  test("basic executor pod respects executor memory limit") {
+    Seq("2g" -> "2048Mi", "1g" -> "1408Mi").foreach { case (memoryLimit, expectedLimit) =>
+      baseConf.set(EXECUTOR_MEMORY_LIMIT.key, memoryLimit)
+      initDefaultProfile(baseConf)
+      val executor = new BasicExecutorFeatureStep(newExecutorConf(), new SecurityManager(baseConf),
+        defaultProfile).configurePod(SparkPod.initialPod())
+
+      val resources = executor.container.getResources
+      assert(amountAndFormat(resources.getRequests.get("memory")) === "1408Mi")
+      assert(amountAndFormat(resources.getLimits.get("memory")) === expectedLimit)
+    }
+  }
+
   def withPodNamePrefix(f: => Unit): Unit = {
     val namePrefixOld = baseConf.get(KUBERNETES_EXECUTOR_POD_NAME_PREFIX)
     try {

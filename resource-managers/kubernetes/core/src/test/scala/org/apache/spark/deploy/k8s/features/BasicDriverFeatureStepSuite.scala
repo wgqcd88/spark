@@ -139,6 +139,25 @@ class BasicDriverFeatureStepSuite extends SparkFunSuite {
     assert(featureStep.getAdditionalPodSystemProperties() === expectedSparkConf)
   }
 
+  test("Check driver pod respects driver memory limit") {
+    Seq("1g" -> "1024Mi", "128M" -> "456Mi").foreach { case (memoryLimit, expectedLimit) =>
+      val sparkConf = new SparkConf()
+        .set(DRIVER_MEMORY.key, "256M")
+        .set(DRIVER_MEMORY_OVERHEAD, 200L)
+        .set(DRIVER_MEMORY_LIMIT.key, memoryLimit)
+        .set(CONTAINER_IMAGE, "spark-driver:latest")
+
+      val configuredPod = new BasicDriverFeatureStep(KubernetesTestConf.createDriverConf(sparkConf))
+        .configurePod(SparkPod.initialPod())
+
+      val resourceRequirements = configuredPod.container.getResources
+      val requests = resourceRequirements.getRequests.asScala
+      assert(amountAndFormat(requests("memory")) === "456Mi")
+      val limits = resourceRequirements.getLimits.asScala
+      assert(amountAndFormat(limits("memory")) === expectedLimit)
+    }
+  }
+
   test("Check driver pod respects kubernetes driver request cores") {
     val sparkConf = new SparkConf()
       .set(KUBERNETES_DRIVER_POD_NAME, "spark-driver-pod")

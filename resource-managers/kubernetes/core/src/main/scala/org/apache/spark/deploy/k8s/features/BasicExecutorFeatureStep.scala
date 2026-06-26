@@ -117,9 +117,10 @@ private[spark] class BasicExecutorFeatureStep(
       .replaceAll("[^\\w-]+", "_")
 
     val executorMemoryQuantity = new Quantity(s"${execResources.totalMemMiB}Mi")
-    val executorMemoryLimitQuantity = kubernetesConf.get(EXECUTOR_MEMORY_LIMIT).map { limitMiB =>
-      new Quantity(s"${limitMiB}Mi")
-    }.getOrElse(executorMemoryQuantity)
+    val executorMemoryLimitMiB = kubernetesConf.get(EXECUTOR_MEMORY_LIMIT)
+      .map(limitMiB => math.max(limitMiB, execResources.totalMemMiB.toLong))
+      .getOrElse(execResources.totalMemMiB.toLong)
+    val executorMemoryLimitQuantity = new Quantity(s"${executorMemoryLimitMiB}Mi")
     val executorCpuQuantity = new Quantity(executorCoresRequest)
     val executorResourceQuantities =
       buildExecutorResourcesQuantities(execResources.customResources.values.toSet)
