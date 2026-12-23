@@ -20,12 +20,10 @@ import scala.collection.JavaConverters._
 import scala.collection.mutable
 import scala.util.control.Breaks._
 import scala.util.control.NonFatal
-
 import io.fabric8.kubernetes.api.model._
 import io.fabric8.kubernetes.client.{KubernetesClient, Watch}
 import io.fabric8.kubernetes.client.Watcher.Action
-
-import org.apache.spark.SparkConf
+import org.apache.spark.{SparkConf, SparkException}
 import org.apache.spark.deploy.SparkApplication
 import org.apache.spark.deploy.k8s._
 import org.apache.spark.deploy.k8s.Config._
@@ -198,6 +196,36 @@ private[spark] class Client(
           // Break the while loop if the pod is completed or we don't want to wait
           if (watcher.watchOrStop(sId)) {
             watch.close()
+
+            val throwOnFailure = conf.sparkConf.
+              getBoolean("spark.kubernetes.submission.throwOnFailure", false)
+
+            if (throwOnFailure) {
+              val finalPod = podWithName.get()
+              if (finalPod != null && finalPod.getStatus != null) {
+                val phase = finalPod.getStatus.getPhase
+                val isPhaseFailed = "Failed"
+                  .equalsIgnoreCase(phase) || "Error".equalsIgnoreCase(phase) ||
+                "Pending".equalsIgnoreCase(phase)
+                val containerStatuses = Option(finalPod.getStatus.getContainerStatuses)
+                  .map(_.asScala)
+                  .getOrElse(Nil)
+                val hasNonZeroExitCode = containerStatuses.exists { cs =>
+                  cs.getState != null && cs.getState
+                    .getTerminated != null && cs.getState.getTerminated.getExitCode != 0
+                }
+
+                if (isPhaseFailed || hasNonZeroExitCode) {
+                  val reason = Option(finalPod.getStatus.getReason).getOrElse("UnknownReason")
+                  val message = Option(finalPod.getStatus.getMessage)
+                    .getOrElse("No detailed message")
+                  throw new SparkException(
+                    s"Driver pod $driverPodName failed with phase " +
+                      s"'$phase'! Reason: $reason, Message: $message"
+                  )
+                }
+              }
+            }
             break
           }
         }
