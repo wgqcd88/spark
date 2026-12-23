@@ -358,4 +358,22 @@ private[spark] class KubernetesClusterSchedulerBackend(
     }
   }
 
+  /**
+   * Get the URLs for the driver logs. These URLs are used to display the links in the UI
+   * Executors tab for the driver.
+   *
+   * @return Map containing the log names and their respective URLs
+   */
+  override def getDriverLogUrls: Option[Map[String, String]] = {
+    for {
+      pattern <- conf.getOption("spark.ui.custom.driver.log.url")
+      attributes <- getDriverAttributes
+    } yield {
+      val url = attributes.foldLeft(pattern) {
+        case (result, (name, value)) =>
+          result.replace(s"{{$name}}", value)
+      }
+      Map("log" -> url)
+    }
+  }
 }
